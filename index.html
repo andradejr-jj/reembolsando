@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="auto">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Reembolsando">
+<meta name="theme-color" content="#1F2326">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Reembolsando</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&family=Saira:wght@400;500;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#F4F6F5;--card:#FFFFFF;--line:#DDE3E0;--ac:#2F8A63;--tx:#1F2326;--mut:#65707A;--ac-tx:#FFFFFF}
+html[data-theme="dark"]{--bg:#1F2326;--card:#2A3035;--line:#3A4249;--ac:#3FA37A;--tx:#E8ECEF;--mut:#9AA4AD;--ac-tx:#0d1f17}
+@media (prefers-color-scheme:dark){html[data-theme="auto"]{--bg:#1F2326;--card:#2A3035;--line:#3A4249;--ac:#3FA37A;--tx:#E8ECEF;--mut:#9AA4AD;--ac-tx:#0d1f17}}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Saira",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;padding-top:env(safe-area-inset-top,0px)}
+header{padding:12px 16px;background:#1F2326;border-bottom:1px solid #3A4249;position:sticky;top:0;z-index:5}
+.brand{display:flex;gap:12px;align-items:center}
+header h1{margin:0;font-size:21px;font-family:"Oxanium",sans-serif;font-weight:700;color:#3FA37A;letter-spacing:.5px}
+header small{color:#9AA4AD;font-size:12px}
+nav.top{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--line)}
+nav.top button{background:none;border:1px solid var(--line);color:var(--mut);padding:7px 12px;border-radius:20px;white-space:nowrap;cursor:pointer;font-size:14px;font-family:inherit}
+nav.top button.on{color:var(--ac);border-color:var(--ac)}
+main{padding:12px 16px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.grid .card{margin:0;display:flex;flex-direction:column}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;font-family:inherit}
+textarea{resize:vertical}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.btn{background:var(--ac);color:var(--ac-tx);border:none;border-radius:8px;padding:11px 16px;font-weight:600;cursor:pointer;margin-top:12px;width:100%;font-size:15px;font-family:inherit}
+.btn.sec{background:none;border:1px solid var(--ac);color:var(--ac)}
+.btn.small{width:auto;margin:0;padding:7px 12px;font-size:13px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns .btn{margin-top:8px}
+.item{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;align-items:center}
+.item:last-child{border:none}
+.sub{color:var(--mut);font-size:12px}
+.val{color:var(--ac);font-weight:600;white-space:nowrap}
+.acoes{display:flex;gap:10px;margin-top:8px;font-size:13px;justify-content:flex-end}
+.acoes button{background:none;border:none;color:var(--ac);cursor:pointer;padding:0;font-family:inherit}
+.acoes .x{color:#d9736b}
+.thumb{width:48px;height:48px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+.anexo-nome{font-size:13px;color:var(--mut);margin-top:6px}
+.formato{margin-top:10px;padding:10px;border-radius:8px;background:var(--bg);font-size:13px}
+.formato .btn{margin-top:6px}
+.linha{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px;gap:12px}
+.linha span:first-child{color:var(--mut)}
+.subt{font-size:15px;font-weight:700;color:var(--ac);margin:16px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line);font-family:"Oxanium",sans-serif}
+.dia{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.dia-tot{display:flex;justify-content:space-between;font-size:14px;font-weight:600;padding:6px 0 0}
+.total{font-size:22px;font-weight:700;color:var(--ac)}
+.aviso{background:var(--card);border:1px solid var(--ac);color:var(--ac);border-radius:8px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+.aviso.erro{border-color:#d9736b;color:#d9736b}
+.aviso .btns{margin-top:6px}
+.aviso .btn{margin-top:0}
+.badge{display:inline-block;padding:3px 9px;border-radius:12px;font-size:12px;font-weight:600;margin-top:6px}
+.badge.ok{background:rgba(47,138,99,.18);color:var(--ac)}
+.badge.pend{background:rgba(201,160,58,.2);color:#c9a03a}
+.ben{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line);align-items:flex-start}
+.ben i{width:38px;height:38px;border-radius:10px;background:rgba(63,163,122,.15);color:var(--ac);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ben b{display:block;font-family:"Oxanium",sans-serif;font-size:15px}
+.ben span{color:var(--mut);font-size:13px;line-height:1.4}
+.sobre p{color:var(--mut);line-height:1.5}
+h2{font-size:17px;margin:4px 0 8px;font-family:"Oxanium",sans-serif;font-weight:700}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<header><div class="brand"><svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#3FA37A"/><path d="M15 9h18v28l-3-2-3 2-3-2-3 2-3-2-3 2z" fill="#1F2326"/><path d="M19 17h10M19 22h10" stroke="#3FA37A" stroke-width="2.2" stroke-linecap="round"/><circle cx="30" cy="32" r="6" fill="#3FA37A"/><path d="M27.2 32.2l2 2 3.6-3.8" fill="none" stroke="#1F2326" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div><h1>Reembolsando</h1><small>Seus gastos de viagem, prontos para reembolso</small></div></div></header>
+<nav class="top" id="topnav"></nav>
+<main id="app"></main>
+
+<script>
+const KEY="reembolsando-v1";
+const CATS=["Passagem","Hotel","Refeição","Combustível","Transporte","Outras Despesas"];
+const UFS=["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
+const DIA=86400000;
+
+/* Dados salvos no aparelho */
+const padrao={pessoal:{nome:"",telefone:"",email:""},editPessoal:true,viagens:[],gastos:[],obs:"",dataEmissao:"",
+  tema:"auto",intervaloBackup:7,ultimoBackup:null,lembreteAdiado:null};
+let S=null;
+try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
+if(!S)S=structuredClone(padrao);
+
+/* Estado da tela (não é salvo) */
+const U={tela:"viagens",viagemId:null,editViagem:null,editGasto:null,anexo:null,anexoNome:null,anexoTipo:null,anexoFormato:"imagem",aviso:null,erro:false,ultimaData:""};
+
+function salvar(){
+  try{localStorage.setItem(KEY,JSON.stringify(S));return true}
+  catch(e){U.aviso="Espaço do aparelho cheio. Faça um backup e remova anexos antigos.";U.erro=true;return false}
+}
+function avisar(txt,erro){U.aviso=txt;U.erro=!!erro;render()}
+
+/* Utilitários */
+const hoje=()=>new Date().toLocaleDateString("sv");
+function fmt(v){return "R$ "+Number(v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function fmtData(s){if(!s)return"";const[a,m,d]=s.split("-");return `${d}/${m}/${a}`}
+function gastosDa(id){return S.gastos.filter(g=>g.viagemId===id).sort((a,b)=>a.data.localeCompare(b.data))}
+function totalDa(id){return gastosDa(id).reduce((s,g)=>s+Number(g.valor),0)}
+function viagem(id){return S.viagens.find(v=>v.id===id)}
+function realizada(v){return v.volta<=hoje()}
+function mascaraValor(el){
+  el.addEventListener("input",()=>{const d=el.value.replace(/\D/g,"");el.dataset.v=(parseInt(d||"0",10)/100).toFixed(2);el.value=fmt(el.dataset.v)});
+}
+function mascaraFone(el){
+  el.addEventListener("input",()=>{const d=el.value.replace(/\D/g,"").slice(0,11);let r=d.length>2?`(${d.slice(0,2)}) ${d.slice(2,7)}`:d;if(d.length>7)r+=`-${d.slice(7)}`;el.value=r});
+}
+function setTema(t){S.tema=t;salvar();render()}
+
+/* Foto reduzida para caber no aparelho */
+function comprimir(file){
+  return new Promise((res,rej)=>{
+    const r=new FileReader();
+    r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1400/im.width);const c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",0.75))};im.onerror=rej;im.src=r.result};
+    r.onerror=rej;r.readAsDataURL(file);
+  });
+}
+function lerAnexo(f){
+  U.anexoNome=f.name;
+  if(f.type.startsWith("image/")){
+    comprimir(f).then(d=>{U.anexo=d;U.anexoTipo="imagem";U.anexoFormato="imagem";mostrarAnexo()}).catch(()=>avisar("Não consegui ler essa imagem.",true));
+  }else{
+    const r=new FileReader();
+    r.onload=()=>{U.anexo=r.result;U.anexoTipo="pdf";U.anexoFormato="pdf";mostrarAnexo()};
+    r.readAsDataURL(f);
+  }
+}
+/* Pergunta o formato só para fotos. Se a pessoa não escolher, fica como imagem. */
+function mostrarAnexo(){
+  const info=document.getElementById("g_info");
+  if(info)info.textContent=U.anexoNome?"Anexado: "+U.anexoNome:"";
+  const box=document.getElementById("g_formato");
+  if(!box)return;
+  if(U.anexoTipo!=="imagem"){box.innerHTML="";return}
+  const b=(k,l)=>`<button type="button" class="btn ${U.anexoFormato===k?"":"sec"} small" data-formato="${k}">${l}</button>`;
+  box.innerHTML=`<div class="formato">Como salvar este comprovante?<div class="btns">${b("imagem","Imagem (padrão)")}${b("pdf","Converter para PDF")}</div></div>`;
+}
+
+/* Conversão de foto para PDF, quando a pessoa escolhe */
+function imagemParaPdf(dataUrl){
+  return dimensoes(dataUrl).then(({w,h})=>{
+    const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+    const k=Math.min(180/w,255/h);
+    doc.addImage(dataUrl,"JPEG",15,15,w*k,h*k);
+    return doc.output("datauristring");
+  });
+}
+function dimensoes(src){return new Promise(res=>{const im=new Image();im.onload=()=>res({w:im.naturalWidth,h:im.naturalHeight});im.src=src})}
+function bytesDe(dataUri){const b=atob(dataUri.split(",")[1]);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+
+/* Menu */
+const TOP=[["pessoal","Pessoal"],["viagens","Viagens"],["relatorio","Relatório"],["ajustes","Ajustes"],["sobre","Sobre"]];
+function renderNav(){
+  const ativo=k=>U.tela===k||(["viagem","reembolso"].includes(U.tela)&&k==="viagens");
+  document.getElementById("topnav").innerHTML=TOP.map(([k,l])=>`<button class="${ativo(k)?"on":""}" data-go="${k}">${l}</button>`).join("");
+  document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{U.tela=b.dataset.go;U.viagemId=null;U.editViagem=null;U.editGasto=null;U.aviso=null;U.anexo=null;render()});
+}
+
+/* Lembrete discreto de backup */
+function bannerBackup(){
+  if(!S.viagens.length)return "";
+  const agora=Date.now();
+  const vencido=!S.ultimoBackup||(agora-S.ultimoBackup>(S.intervaloBackup||7)*DIA);
+  const adiado=S.lembreteAdiado&&(agora-S.lembreteAdiado<DIA);
+  if(!vencido||adiado)return "";
+  return `<div class="aviso"><div>Faça um backup dos seus dados. ${S.ultimoBackup?"O último foi em "+new Date(S.ultimoBackup).toLocaleDateString("pt-BR")+".":"Você ainda não fez nenhum."}</div>
+    <div class="btns"><button class="btn small" id="bk_ok">Fazer backup</button><button class="btn sec small" id="bk_depois">Depois</button></div></div>`;
+}
+function bindBanner(){
+  const ok=document.getElementById("bk_ok"),dp=document.getElementById("bk_depois");
+  if(ok)ok.onclick=()=>fazerBackup();
+  if(dp)dp.onclick=()=>{S.lembreteAdiado=Date.now();salvar();render()};
+}
+
+/* Pessoal */
+function telaPessoal(){
+  const p=S.pessoal;
+  if(!S.editPessoal){
+    return `${U.aviso?`<div class="aviso ${U.erro?"erro":""}">${U.aviso}</div>`:""}<div class="card"><h2>Dados pessoais</h2>
+      <div class="linha"><span>Nome</span><span>${p.nome||"—"}</span></div>
+      <div class="linha"><span>Telefone</span><span>${p.telefone||"—"}</span></div>
+      <div class="linha"><span>E-mail</span><span>${p.email||"—"}</span></div>
+      <button class="btn" id="p_editar">Editar dados</button></div>`;
+  }
+  return `${U.aviso?`<div class="aviso ${U.erro?"erro":""}">${U.aviso}</div>`:""}<div class="card"><h2>Dados pessoais</h2>
+  <label>Nome</label><input id="p_nome" value="${p.nome}">
+  <label>Telefone</label><input id="p_tel" value="${p.telefone}" placeholder="(00) 00000-0000">
+  <label>E-mail</label><input id="p_mail" type="email" value="${p.email}">
+  <button class="btn" id="p_salvar">Salvar</button>
+  ${p.nome||p.telefone||p.email?'<button class="btn sec" id="p_cancelar">Cancelar</button>':""}</div>`;
+}
+function bindPessoal(){
+  if(S.editPessoal){
+    mascaraFone(document.getElementById("p_tel"));
+    document.getElementById("p_salvar").onclick=()=>{
+      const nome=p_nome.value.trim(),mail=p_mail.value.trim();
+      if(!nome||!mail)return avisar("Preencha nome e e-mail.",true);
+      S.pessoal={nome,telefone:p_tel.value,email:mail};S.editPessoal=false;salvar();avisar("Dados pessoais salvos.");
+    };
+    const pc=document.getElementById("p_cancelar");if(pc)pc.onclick=()=>{S.editPessoal=false;render()};
+  }else{
+    document.getElementById("p_editar").onclick=()=>{S.editPessoal=true;render()};
+  }
+}
+
+/* Viagens */
+function formViagem(v){
+  return `<div class="card"><h2>${v?"Editar viagem":"Nova viagem"}</h2>
+  <div class="row"><div><label>Cidade</label><input id="v_cidade" value="${v?v.cidade:""}"></div>
+  <div><label>UF</label><select id="v_uf"><option value="">—</option>${UFS.map(u=>`<option ${v&&v.uf===u?"selected":""}>${u}</option>`).join("")}</select></div></div>
+  <label>Data da ida</label><input id="v_ida" type="date" value="${v?v.ida:""}">
+  <label>Data da volta</label><input id="v_volta" type="date" value="${v?v.volta:""}">
+  <label>Motivo da viagem</label><input id="v_motivo" value="${v?v.motivo:""}">
+  <button class="btn" id="v_salvar">${v?"Salvar alterações":"Cadastrar viagem"}</button>
+  <button class="btn sec" id="v_cancelar">Cancelar</button></div>`;
+}
+function telaViagens(){
+  if(U.editViagem!==null)return formViagem(U.editViagem==="nova"?null:viagem(U.editViagem));
+  const cards=S.viagens.slice().reverse().map(v=>`
+    <div class="card">
+      <div data-abrir="${v.id}" style="cursor:pointer">
+        <b>${v.cidade}${v.uf?" / "+v.uf:""}</b>
+        <div class="sub">${fmtData(v.ida)} a ${fmtData(v.volta)}</div>
+        <div class="sub">${v.motivo}</div>
+        <div class="sub" style="margin-top:8px">Total: <span class="val">${fmt(totalDa(v.id))}</span> · ${gastosDa(v.id).length} despesa(s)</div>
+      </div>
+      ${v.reembolso?"":`<button class="btn small" data-add="${v.id}" style="margin-top:12px;width:100%">+ Adicionar despesa</button>`}
+      ${realizada(v)?`<button class="btn sec small" data-reemb="${v.id}" style="margin-top:8px;width:100%">${v.reembolso?"Ver reembolso":"Registrar reembolso"}</button>`:""}
+      ${v.reembolso?`<div class="sub" style="color:var(--ac);margin-top:6px">Reembolso recebido em ${fmtData(v.reembolso)}</div>`:""}
+      ${v.ultimoRelatorio?`<div class="sub" style="margin-top:4px">Último relatório exportado: ${fmtData(v.ultimoRelatorio)}</div><span class="badge ${v.enviado?"ok":"pend"}">${v.enviado?"✔ Enviado para reembolso":"Pendente de envio"}</span>`:'<div class="sub" style="margin-top:4px">Nenhum relatório exportado</div>'}
+    </div>`).join("");
+  return `${bannerBackup()}${U.aviso?`<div class="aviso ${U.erro?"erro":""}">${U.aviso}</div>`:""}
+  <button class="btn" id="nova">+ Cadastrar nova viagem</button>
+  ${S.viagens.length?`<div class="grid" style="margin-top:12px">${cards}</div>`:"<div class='card'><p class='sub'>Nenhuma viagem cadastrada ainda.</p></div>"}`;
+}
+function bindViagens(){
+  bindBanner();
+  if(U.editViagem!==null){
+    document.getElementById("v_salvar").onclick=()=>{
+      const c=v_cidade.value.trim(),u=v_uf.value,i=v_ida.value,vo=v_volta.value,m=v_motivo.value.trim();
+      if(!c||!u||!i||!vo||!m)return avisar("Preencha cidade, UF, ida, volta e motivo.",true);
+      if(vo<i)return avisar("A data da volta é anterior à ida.",true);
+      if(U.editViagem==="nova"){
+        S.viagens.push({id:Date.now(),cidade:c,uf:u,ida:i,volta:vo,motivo:m});
+        U.editViagem=null;salvar();avisar("Viagem cadastrada. Toque em \"+ Adicionar despesa\" para lançar os gastos.");
+      }else{
+        Object.assign(viagem(U.editViagem),{cidade:c,uf:u,ida:i,volta:vo,motivo:m});
+        U.editViagem=null;salvar();avisar("Viagem atualizada.");
+      }
+    };
+    document.getElementById("v_cancelar").onclick=()=>{U.editViagem=null;render()};
+    return;
+  }
+  document.getElementById("nova").onclick=()=>{U.editViagem="nova";render()};
+  document.querySelectorAll("[data-abrir]").forEach(c=>c.onclick=()=>{U.viagemId=+c.dataset.abrir;U.tela="viagem";U.aviso=null;render()});
+  document.querySelectorAll("[data-add]").forEach(b=>b.onclick=e=>{e.stopPropagation();U.viagemId=+b.dataset.add;U.tela="viagem";U.aviso=null;render()});
+  document.querySelectorAll("[data-reemb]").forEach(b=>b.onclick=e=>{e.stopPropagation();U.viagemId=+b.dataset.reemb;U.tela="reembolso";U.aviso=null;render()});
+}
+
+/* Detalhe da viagem */
+function telaDetalheViagem(){
+  const v=viagem(U.viagemId);
+  const lista=gastosDa(v.id).sort((a,b)=>b.data.localeCompare(a.data)).map(g=>`
+    <div class="item"><div style="display:flex;gap:10px;align-items:center">${g.anexoTipo==="imagem"?`<img class="thumb" src="${g.anexo}">`:(g.anexo?`<span class="sub">📎 PDF</span>`:"")}
+      <div><b>${g.tipo}</b> · ${fmtData(g.data)}<div class="sub">${g.descricao}${g.anexoNome?` · anexo: ${g.anexoNome}`:""}</div></div></div>
+    <div style="text-align:right"><span class="val">${fmt(g.valor)}</span>
+      ${v.reembolso?"":`<div class="acoes"><button data-edit-g="${g.id}">editar</button><button class="x" data-del-g="${g.id}">excluir</button></div>`}</div></div>`).join("")
+    ||"<p class='sub'>Nenhuma despesa ainda. Você pode adicionar quantas vezes quiser.</p>";
+  return `${U.aviso?`<div class="aviso ${U.erro?"erro":""}">${U.aviso}</div>`:""}
+  <button class="btn sec small" id="voltar">← Voltar às viagens</button>
+  <div class="card" style="margin-top:10px"><div class="row" style="align-items:center"><div><h2 style="margin:0">${v.cidade}${v.uf?" / "+v.uf:""}</h2>
+    <div class="sub">${fmtData(v.ida)} a ${fmtData(v.volta)} · ${v.motivo}</div></div>
+    <button class="btn sec small" id="editarV" style="width:auto">Editar viagem</button></div>
+    <div class="sub" style="margin-top:8px">Total da viagem: <span class="val">${fmt(totalDa(v.id))}</span></div></div>
+  ${v.reembolso?`<div class="aviso">Reembolso recebido em ${fmtData(v.reembolso)}. Esta viagem está travada: não é possível adicionar, editar ou excluir despesas.</div>`:formGasto()}
+  <div class="card"><h2>Despesas</h2>${lista}</div>`;
+}
+function formGasto(){
+  const g=U.editGasto?S.gastos.find(x=>x.id===U.editGasto):null;
+  const nomeAnexo=U.anexoNome||(g&&g.anexoNome);
+  return `<div class="card"><h2>${g?"Editar despesa":"Nova despesa"}</h2>
+  <label>Data</label><input id="g_data" type="date" value="${g?g.data:(U.ultimaData||"")}">
+  <label>Tipo</label><select id="g_tipo">${CATS.map(c=>`<option ${g&&g.tipo===c?"selected":""}>${c}</option>`).join("")}</select>
+  <label>Descrição</label><input id="g_desc" value="${g?g.descricao:""}">
+  <label>Valor</label><input id="g_valor" inputmode="numeric" value="${g?fmt(g.valor):""}" placeholder="R$ 0,00">
+  <label>Comprovante</label>
+  <div class="btns"><button type="button" class="btn sec" id="g_foto">📷 Tirar foto</button><button type="button" class="btn sec" id="g_arq">📎 Escolher arquivo</button></div>
+  <input type="file" id="g_in_foto" accept="image/*" capture="environment">
+  <input type="file" id="g_in_arq" accept="image/*,application/pdf">
+  <div class="anexo-nome" id="g_info">${nomeAnexo?"Anexado: "+nomeAnexo:""}</div>
+  <div id="g_formato"></div>
+  <button class="btn" id="g_salvar">${g?"Salvar alterações":"Adicionar despesa"}</button>
+  ${g?'<button class="btn sec" id="g_cancelar">Cancelar</button>':""}</div>`;
+}
+function bindDetalhe(){
+  const v=viagem(U.viagemId);
+  document.getElementById("voltar").onclick=()=>{U.tela="viagens";U.viagemId=null;U.aviso=null;U.anexo=null;render()};
+  document.getElementById("editarV").onclick=()=>{U.tela="viagens";U.editViagem=v.id;U.aviso=null;render()};
+  if(v.reembolso)return;
+  mascaraValor(g_valor);
+  if(U.editGasto){const eg=S.gastos.find(x=>x.id===U.editGasto);if(eg)g_valor.dataset.v=eg.valor;}
+  g_foto.onclick=()=>g_in_foto.click();
+  g_arq.onclick=()=>g_in_arq.click();
+  g_in_foto.onchange=()=>{if(g_in_foto.files[0])lerAnexo(g_in_foto.files[0])};
+  g_in_arq.onchange=()=>{if(g_in_arq.files[0])lerAnexo(g_in_arq.files[0])};
+  if(U.anexoTipo==="imagem")mostrarAnexo();
+  g_salvar.onclick=async()=>{
+    const val=parseFloat(g_valor.dataset.v||(g_valor.value.replace(/\D/g,"")/100)||0);
+    if(!g_data.value)return avisar("Informe a data da despesa.",true);
+    if(!g_desc.value.trim())return avisar("Informe a descrição.",true);
+    if(!val)return avisar("Informe o valor.",true);
+    let anexo=U.anexo,tipo=U.anexoTipo,nome=U.anexoNome;
+    if(anexo&&tipo==="imagem"&&U.anexoFormato==="pdf"){
+      try{anexo=await imagemParaPdf(anexo);tipo="pdf";nome=(nome||"comprovante").replace(/\.\w+$/,"")+".pdf"}
+      catch(e){return avisar("Não consegui converter a foto em PDF.",true)}
+    }
+    U.ultimaData=g_data.value;
+    if(U.editGasto){
+      const g=S.gastos.find(x=>x.id===U.editGasto);
+      Object.assign(g,{data:g_data.value,tipo:g_tipo.value,descricao:g_desc.value.trim(),valor:val,
+        anexo:anexo!==null?anexo:g.anexo,anexoTipo:anexo!==null?tipo:g.anexoTipo,anexoNome:anexo!==null?nome:g.anexoNome});
+      U.editGasto=null;
+      limparAnexo();
+      if(!salvar())return;
+      avisar("Despesa atualizada.");
+    }else{
+      S.gastos.push({id:Date.now(),viagemId:v.id,data:g_data.value,tipo:g_tipo.value,descricao:g_desc.value.trim(),valor:val,anexo,anexoTipo:tipo,anexoNome:nome});
+      limparAnexo();
+      if(!salvar())return;
+      avisar("Despesa adicionada.");
+    }
+  };
+  const gc=document.getElementById("g_cancelar");if(gc)gc.onclick=()=>{U.editGasto=null;limparAnexo();U.aviso=null;render()};
+  document.querySelectorAll("[data-edit-g]").forEach(b=>b.onclick=()=>{U.editGasto=+b.dataset.editG;limparAnexo();U.aviso=null;render()});
+  document.querySelectorAll("[data-del-g]").forEach(b=>b.onclick=()=>{
+    S.gastos=S.gastos.filter(g=>g.id!==+b.dataset.delG);salvar();avisar("Despesa excluída.");
+  });
+}
+function limparAnexo(){U.anexo=null;U.anexoNome=null;U.anexoTipo=null;U.anexoFormato="imagem"}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-formato]");
+  if(b){U.anexoFormato=b.dataset.formato;mostrarAnexo()}
+});
+
+/* Reembolso */
+function telaReembolso(){
+  const v=viagem(U.viagemId);
+  return `<button class="btn sec small" id="voltar">← Voltar às viagens</button>
+  <div class="card" style="margin-top:10px"><h2>Reembolso</h2>
+  <div class="sub" style="margin-bottom:8px">${v.cidade}${v.uf?" / "+v.uf:""} · ${fmtData(v.ida)} a ${fmtData(v.volta)}</div>
+  <div class="sub" style="margin-bottom:8px">Total gasto: <span class="val">${fmt(totalDa(v.id))}</span></div>
+  <label>Data do recebimento</label><input id="re_data" type="date" value="${v.reembolso||""}">
+  <button class="btn" id="re_salvar">${v.reembolso?"Atualizar data":"Registrar reembolso"}</button>
+  ${v.reembolso?'<button class="btn sec" id="re_limpar">Remover registro</button>':""}</div>`;
+}
+function bindReembolso(){
+  const v=viagem(U.viagemId);
+  document.getElementById("voltar").onclick=()=>{U.tela="viagens";U.viagemId=null;U.aviso=null;render()};
+  document.getElementById("re_salvar").onclick=()=>{
+    if(!re_data.value)return avisar("Informe a data do recebimento.",true);
+    v.reembolso=re_data.value;U.tela="viagens";U.viagemId=null;salvar();avisar("Reembolso registrado.");
+  };
+  const rl=document.getElementById("re_limpar");
+  if(rl)rl.onclick=()=>{delete v.reembolso;U.tela="viagens";U.viagemId=null;salvar();avisar("Registro removido.")};
+}
+
+/* Relatório */
+function linha(a,b){return `<div class="linha"><span>${a}</span><span>${b||"—"}</span></div>`}
+function telaRelatorio(){
+  if(!S.viagens.length)return `<div class="card"><p class="sub">Cadastre uma viagem para gerar o relatório.</p></div>`;
+  const v=viagem(U.viagemId)||S.viagens[S.viagens.length-1];
+  const gs=gastosDa(v.id);
+  const datas=[...new Set(gs.map(g=>g.data))];
+  const blocos=datas.map(d=>{
+    const doDia=gs.filter(g=>g.data===d);
+    const tot=doDia.reduce((s,g)=>s+Number(g.valor),0);
+    return `<div class="dia"><div class="subt" style="margin:0 0 4px;color:var(--tx)">${fmtData(d)}</div>
+      ${doDia.map(g=>`<div class="linha"><span>${g.tipo} · ${g.descricao}</span><span>${fmt(g.valor)}</span></div>`).join("")}
+      <div class="dia-tot"><span>Total do dia</span><span>${fmt(tot)}</span></div></div>`;
+  }).join("")||"<p class='sub'>Nenhuma despesa lançada nesta viagem.</p>";
+  return `${U.aviso?`<div class="aviso ${U.erro?"erro":""}">${U.aviso}</div>`:""}<div class="card"><label>Viagem</label><select id="r_viagem">${S.viagens.map(x=>`<option value="${x.id}" ${x.id===v.id?"selected":""}>${x.cidade}${x.uf?" / "+x.uf:""} (${fmtData(x.ida)})</option>`).join("")}</select></div>
+  <div class="card">
+    <h2 style="text-align:center;margin:4px 0 14px">Reembolso</h2>
+    <div class="subt" style="margin-top:0">Dados da pessoa</div>
+    ${linha("Nome",S.pessoal.nome)}${linha("Telefone",S.pessoal.telefone)}${linha("E-mail",S.pessoal.email)}
+    <div class="subt">Dados da viagem</div>
+    ${linha("Cidade / UF",`${v.cidade}${v.uf?" / "+v.uf:""}`)}${linha("Data da ida",fmtData(v.ida))}${linha("Data da volta",fmtData(v.volta))}${linha("Motivo",v.motivo)}
+    <div class="subt">Despesas por data</div>
+    ${blocos}
+    <p style="margin-top:14px;display:flex;justify-content:space-between">Total do reembolso <span class="total">${fmt(totalDa(v.id))}</span></p>
+    <label>Observações (opcional)</label><textarea id="r_obs" rows="2">${S.obs}</textarea>
+    <label>Data da emissão</label><input id="r_emissao" type="date" value="${S.dataEmissao}">
+    <div class="sub" style="margin-top:14px;line-height:2">Data do acerto: ____________<br>Setor financeiro: ____________<br>Assinatura: ____________</div>
+    <button class="btn" id="r_pdf">Exportar PDF (com comprovantes)</button>
+    <button class="btn sec" id="r_xlsx">Exportar XLSX (com comprovantes)</button>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--tx)"><input type="checkbox" id="r_enviado" ${v.enviado?"checked":""} style="width:auto"> Relatório enviado para reembolso</label>
+  </div>`;
+}
+function bindRelatorio(){
+  if(!S.viagens.length)return;
+  const v=viagem(U.viagemId)||S.viagens[S.viagens.length-1];
+  document.getElementById("r_viagem").onchange=e=>{U.viagemId=+e.target.value;render()};
+  r_obs.oninput=()=>{S.obs=r_obs.value;salvar()};
+  r_emissao.onchange=()=>{S.dataEmissao=r_emissao.value;salvar()};
+  r_enviado.onchange=()=>{if(r_enviado.checked)v.enviado=true;else delete v.enviado;salvar();render()};
+  r_pdf.onclick=()=>exportarPdf(v);
+  r_xlsx.onclick=()=>exportarXlsx(v);
+}
+
+/* Montagem dos arquivos */
+function nomeBase(v){return `Reembolso_${v.cidade.replace(/\W+/g,"_")}_${v.ida}`}
+
+/* Resumo do reembolso, em PDF */
+function resumoPdfBytes(v){
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+  let y=20;
+  doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("Reembolso",105,y,{align:"center"});y+=10;
+  doc.setFont("helvetica","normal");doc.setFontSize(10);
+  [["Nome",S.pessoal.nome],["Telefone",S.pessoal.telefone],["E-mail",S.pessoal.email],["Cidade / UF",v.cidade+(v.uf?" / "+v.uf:"")],
+   ["Data da ida",fmtData(v.ida)],["Data da volta",fmtData(v.volta)],["Motivo",v.motivo]].forEach(([a,b])=>{doc.text(`${a}: ${b||"—"}`,20,y);y+=6});
+  y+=4;
+  const gs=gastosDa(v.id);
+  [...new Set(gs.map(g=>g.data))].forEach(d=>{
+    if(y>260){doc.addPage();y=20}
+    doc.setFont("helvetica","bold");doc.text(fmtData(d),20,y);y+=6;doc.setFont("helvetica","normal");
+    const doDia=gs.filter(g=>g.data===d);
+    doDia.forEach(g=>{if(y>270){doc.addPage();y=20}doc.text(`${g.tipo} · ${g.descricao}`,25,y);doc.text(fmt(g.valor),190,y,{align:"right"});y+=6});
+    const tot=doDia.reduce((s,g)=>s+Number(g.valor),0);
+    doc.setFont("helvetica","bold");doc.text("Total do dia",25,y);doc.text(fmt(tot),190,y,{align:"right"});doc.setFont("helvetica","normal");y+=8;
+  });
+  if(y>240){doc.addPage();y=20}
+  y+=4;doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("Total do reembolso: "+fmt(totalDa(v.id)),20,y);y+=12;
+  doc.setFontSize(10);doc.setFont("helvetica","normal");
+  doc.text("Data do acerto: ____________",20,y);y+=8;doc.text("Setor financeiro: ____________",20,y);y+=8;doc.text("Assinatura: ____________",20,y);
+  return new Uint8Array(doc.output("arraybuffer"));
+}
+
+/* Cada comprovante vira um trecho do arquivo, numerado na ordem da lista.
+   Foto vira uma página com legenda. PDF anexado entra como está. */
+async function comprovantesBytes(v){
+  const partes=[];let n=0;
+  for(const g of gastosDa(v.id)){
+    if(!g.anexo)continue;
+    n++;
+    if(g.anexoTipo==="pdf"){partes.push(bytesDe(g.anexo));continue}
+    const {w,h}=await dimensoes(g.anexo);
+    const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+    doc.setFont("helvetica","bold");doc.setFontSize(11);
+    doc.text(`Comprovante ${String(n).padStart(2,"0")} · ${fmtData(g.data)} · ${g.tipo} · ${fmt(g.valor)}`,15,15);
+    const k=Math.min(180/w,255/h);
+    doc.addImage(g.anexo,"JPEG",15,25,w*k,h*k);
+    partes.push(new Uint8Array(doc.output("arraybuffer")));
+  }
+  return partes;
+}
+/* Junta tudo num único PDF */
+async function juntarPdf(partes){
+  const {PDFDocument}=PDFLib;
+  const out=await PDFDocument.create();
+  for(const b of partes){
+    const src=await PDFDocument.load(b,{ignoreEncryption:true});
+    const pags=await out.copyPages(src,src.getPageIndices());
+    pags.forEach(p=>out.addPage(p));
+  }
+  return await out.save();
+}
+
+async function compartilhar(arquivos,titulo){
+  if(navigator.canShare&&navigator.canShare({files:arquivos})){
+    try{await navigator.share({files:arquivos,title:titulo});return true}catch(e){return false}
+  }
+  arquivos.forEach(f=>{const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click()});
+  return true;
+}
+function registrarExport(v){v.ultimoRelatorio=hoje();salvar()}
+
+/* PDF: um só arquivo, com resumo e todos os comprovantes */
+async function exportarPdf(v){
+  try{
+    const comp=await comprovantesBytes(v);
+    const bytes=await juntarPdf([resumoPdfBytes(v),...comp]);
+    const f=new File([bytes],nomeBase(v)+".pdf",{type:"application/pdf"});
+    if(await compartilhar([f],"Reembolso")){registrarExport(v);avisar("PDF gerado com o resumo e "+comp.length+" comprovante(s). Envie por e-mail pelo compartilhar.")}
+  }catch(e){avisar("Não consegui gerar o PDF. Tente novamente.",true)}
+}
+
+/* XLSX: planilha + um PDF com todos os comprovantes (fotos e PDFs), enviados juntos */
+async function exportarXlsx(v){
+  try{
+    const gs=gastosDa(v.id);
+    const cab=[["Reembolso"],["Nome",S.pessoal.nome],["E-mail",S.pessoal.email],["Viagem",`${v.cidade}${v.uf?" / "+v.uf:""}`],["Período",`${fmtData(v.ida)} a ${fmtData(v.volta)}`],["Motivo",v.motivo],[]];
+    const linhas=[["Data","Tipo","Descrição","Valor (R$)","Comprovante nº"]];
+    let n=0;
+    gs.forEach(g=>{const num=g.anexo?++n:"";linhas.push([fmtData(g.data),g.tipo,g.descricao,Number(g.valor),num])});
+    linhas.push([]);linhas.push(["","","Total",totalDa(v.id),""]);
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(cab.concat(linhas)),"Reembolso");
+    const bytes=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+    const arquivos=[new File([bytes],nomeBase(v)+".xlsx",{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})];
+    const comp=await comprovantesBytes(v);
+    if(comp.length){
+      arquivos.push(new File([await juntarPdf(comp)],nomeBase(v)+"_comprovantes.pdf",{type:"application/pdf"}));
+    }
+    if(await compartilhar(arquivos,"Reembolso")){registrarExport(v);avisar(arquivos.length>1?"Planilha e comprovantes gerados. Envie os dois arquivos juntos por e-mail.":"Planilha gerada.")}
+  }catch(e){avisar("Não consegui gerar a planilha. Tente novamente.",true)}
+}
+
+/* Backup */
+async function fazerBackup(){
+  const f=new File([JSON.stringify(S)],`backup-reembolsando-${hoje()}.json`,{type:"application/json"});
+  if(await compartilhar([f],"Backup Reembolsando")){S.ultimoBackup=Date.now();S.lembreteAdiado=null;salvar();avisar("Backup gerado. Guarde o arquivo no iCloud Drive ou envie para você mesmo.")}
+}
+function restaurarBackup(file){
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const d=JSON.parse(r.result);
+      if(!d||!Array.isArray(d.viagens)||!Array.isArray(d.gastos))throw 0;
+      S=d;salvar();avisar("Backup restaurado.");
+    }catch(e){avisar("Este arquivo não é um backup do Reembolsando.",true)}
+  };
+  r.readAsText(file);
+}
+
+/* Ajustes e Sobre */
+function telaAjustes(){
+  const op=(k,l)=>`<label style="display:flex;gap:8px;align-items:center;color:var(--tx)"><input type="radio" name="tema" value="${k}" style="width:auto" ${S.tema===k?"checked":""}>${l}</label>`;
+  const ultimo=S.ultimoBackup?new Date(S.ultimoBackup).toLocaleDateString("pt-BR"):"nenhum ainda";
+  return `${U.aviso?`<div class="aviso ${U.erro?"erro":""}">${U.aviso}</div>`:""}
+  <div class="card"><h2>Tema</h2>${op("claro","Claro")}${op("escuro","Escuro")}${op("auto","Automático (segue o celular)")}</div>
+  <div class="card"><h2>Backup</h2>
+    <p class="sub">Último backup: ${ultimo}</p>
+    <label>Lembrar de fazer backup a cada</label>
+    <select id="a_intervalo">${[7,15,30].map(d=>`<option value="${d}" ${S.intervaloBackup===d?"selected":""}>${d} dias</option>`).join("")}</select>
+    <div class="btns"><button class="btn" id="a_backup">Fazer backup</button><button class="btn sec" id="a_restaurar">Restaurar</button></div>
+    <input type="file" id="a_arq" accept="application/json,.json">
+  </div>`;
+}
+function bindAjustes(){
+  document.querySelectorAll('input[name="tema"]').forEach(r=>r.onchange=()=>setTema(r.value));
+  a_intervalo.onchange=()=>{S.intervaloBackup=+a_intervalo.value;salvar()};
+  a_backup.onclick=()=>fazerBackup();
+  a_restaurar.onclick=()=>a_arq.click();
+  a_arq.onchange=()=>{if(a_arq.files[0])restaurarBackup(a_arq.files[0])};
+}
+const LOGO_SVG='<svg width="72" height="72" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#3FA37A"/><path d="M15 9h18v28l-3-2-3 2-3-2-3 2-3-2-3 2z" fill="#1F2326"/><path d="M19 17h10M19 22h10" stroke="#3FA37A" stroke-width="2.2" stroke-linecap="round"/><circle cx="30" cy="32" r="6" fill="#3FA37A"/><path d="M27.2 32.2l2 2 3.6-3.8" fill="none" stroke="#1F2326" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function telaSobre(){
+  const I=p=>`<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  const ben=(ic,t,d)=>`<div class="ben"><i>${I(ic)}</i><div><b>${t}</b><span>${d}</span></div></div>`;
+  return `<div class="card sobre">
+    <div style="text-align:center;margin-bottom:6px">${LOGO_SVG}<h2 style="font-size:24px;margin:10px 0 2px">Reembolsa<i style="font-style:normal;color:var(--ac)">ndo</i></h2><span class="sub">Prestação de contas de viagem, sem complicação</span></div>
+    <p style="text-align:center">Controle os gastos de cada viagem em um só lugar: cadastre a viagem, lance as despesas quando acontecerem e gere o relatório pronto para o setor financeiro.</p>
+    ${ben('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',"Lance cada gasto na hora","Despesas por data, com tipo, descrição e valor.")}
+    ${ben('<path d="M3 7h18v12H3z"/><circle cx="12" cy="13" r="3"/><path d="M7 7l2-3h6l2 3"/>',"Anexe o comprovante","Tire uma foto na hora, escolha imagem ou PDF, ou selecione um arquivo salvo.")}
+    ${ben('<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/>',"Relatório pronto","Totais por data e por viagem, com os comprovantes incluídos.")}
+    ${ben('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',"Backup e segurança","Seus dados ficam no aparelho, com lembrete de backup para não perder nada.")}
+    <p style="margin-top:14px;padding:10px;border-radius:8px;background:var(--bg);color:var(--mut);font-size:13px"><b style="color:var(--tx)">Viagem travada?</b> Depois que o reembolso é recebido, a viagem fica só para consulta. Para ajustar algo, remova o registro de reembolso.</p>
+    <p class="sub" style="text-align:center;margin-top:14px">Desenvolvido por José J. A. Junior</p></div>`;
+}
+
+const TELAS={
+  pessoal:[telaPessoal,bindPessoal],
+  viagens:[telaViagens,bindViagens],
+  viagem:[telaDetalheViagem,bindDetalhe],
+  reembolso:[telaReembolso,bindReembolso],
+  relatorio:[telaRelatorio,bindRelatorio],
+  ajustes:[telaAjustes,bindAjustes],
+  sobre:[telaSobre,()=>{}]
+};
+function render(){
+  document.documentElement.setAttribute("data-theme",S.tema==="escuro"?"dark":S.tema==="claro"?"light":"auto");
+  renderNav();
+  const[t,b]=TELAS[U.tela];
+  document.getElementById("app").innerHTML=t();
+  b();
+  U.aviso=null;
+}
+render();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
