@@ -456,12 +456,6 @@ function resumoPdfBytes(v){
   tabela({theme:"plain",body:[["Cidade / UF",`${v.cidade}${v.uf?" / "+v.uf:""}`],["Data da ida",fmtData(v.ida)],["Data da volta",fmtData(v.volta)],["Motivo",v.motivo]],
     columnStyles:{0:{textColor:CINZA,cellWidth:35}}});
 
-  secao("TOTAL POR TIPO DE DESPESA");
-  const soma=CATS.map(c=>gs.filter(g=>g.tipo===c).reduce((s,g)=>s+Number(g.valor),0));
-  tabela({head:[CATS],body:[soma.map(x=>fmt(x))],theme:"grid",
-    headStyles:{fillColor:ESCURO,textColor:255,fontSize:8,halign:"center"},
-    bodyStyles:{halign:"center",fontStyle:"bold",textColor:VERDE}});
-
   secao("DETALHAMENTO POR DATA");
   [...new Set(gs.map(g=>g.data))].forEach(d=>{
     if(y>LIM-40){doc.addPage();y=20}
@@ -487,7 +481,8 @@ function resumoPdfBytes(v){
 
   if(y>LIM-30){doc.addPage();y=20}
   doc.setTextColor(...ESCURO);doc.setFont("helvetica","normal");doc.setFontSize(10);
-  if(S.obs){doc.text("Observações: "+S.obs,15,y);y+=8}
+  doc.text("Data da emissão: "+(S.dataEmissao?fmtData(S.dataEmissao):"____/____/______"),15,y);y+=8;
+  if(S.obs){const L=doc.splitTextToSize("Observações: "+S.obs,180);doc.text(L,15,y);y+=L.length*5+4}
   doc.text("Data do acerto: ______________________",15,y+8);
   doc.text("Setor financeiro: ______________________",15,y+18);
   doc.text("Assinatura: ______________________",15,y+28);
@@ -566,6 +561,7 @@ function planilhaBytes(v){
   aoa.push([null,"Cidade / UF",`${v.cidade}${v.uf?" / "+v.uf:""}`]);
   aoa.push([null,"Período",`${fmtData(v.ida)} a ${fmtData(v.volta)}`]);
   aoa.push([null,"Motivo",v.motivo]);
+  aoa.push([null,"Data da emissão",S.dataEmissao?fmtData(S.dataEmissao):""]);
   aoa.push([]);
   const headerIdx=aoa.length;
   aoa.push([null,"Data","Descrição",...CATS,"Comprovante nº"]);
@@ -581,6 +577,7 @@ function planilhaBytes(v){
   aoa.push([]);
   aoa.push([null,null,"VALOR TOTAL DO REEMBOLSO",null,null,null,null,null,null,null]);
   aoa.push([]);
+  if(S.obs)aoa.push([null,null,"Observações:",S.obs]);
   aoa.push([null,null,"Data do acerto:"]);
   aoa.push([null,null,"Setor financeiro:"]);
   aoa.push([null,null,"Assinatura:"]);
