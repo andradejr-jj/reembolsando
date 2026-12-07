@@ -14,6 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&family=Saira:wght@400;500;600;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
@@ -21,7 +22,8 @@
 html[data-theme="dark"]{--bg:#1F2326;--card:#2A3035;--line:#3A4249;--ac:#3FA37A;--tx:#E8ECEF;--mut:#9AA4AD;--ac-tx:#0d1f17}
 @media (prefers-color-scheme:dark){html[data-theme="auto"]{--bg:#1F2326;--card:#2A3035;--line:#3A4249;--ac:#3FA37A;--tx:#E8ECEF;--mut:#9AA4AD;--ac-tx:#0d1f17}}
 *{box-sizing:border-box}
-body{margin:0;font-family:"Saira",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;padding-top:env(safe-area-inset-top,0px)}
+html{height:auto;overflow-x:hidden}
+body{margin:0;font-family:"Saira",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--tx);padding-top:env(safe-area-inset-top,0px);overflow-x:hidden}
 header{padding:12px 16px;background:#1F2326;border-bottom:1px solid #3A4249;position:sticky;top:0;z-index:5}
 .brand{display:flex;gap:12px;align-items:center}
 header h1{margin:0;font-size:21px;font-family:"Oxanium",sans-serif;font-weight:700;color:#3FA37A;letter-spacing:.5px}
@@ -29,7 +31,7 @@ header small{color:#9AA4AD;font-size:12px}
 nav.top{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--line)}
 nav.top button{background:none;border:1px solid var(--line);color:var(--mut);padding:7px 12px;border-radius:20px;white-space:nowrap;cursor:pointer;font-size:14px;font-family:inherit}
 nav.top button.on{color:var(--ac);border-color:var(--ac)}
-main{padding:12px 16px 40px}
+main{padding:12px 16px 24px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .grid .card{margin:0;display:flex;flex-direction:column}
@@ -86,6 +88,7 @@ const KEY="reembolsando-v1";
 const CATS=["Passagem","Hotel","Refeição","Combustível","Transporte","Outras Despesas"];
 const UFS=["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 const DIA=86400000;
+const VERDE=[47,138,99],ESCURO=[31,35,38],CINZA=[110,118,126];
 
 /* Dados salvos no aparelho */
 const padrao={pessoal:{nome:"",telefone:"",email:""},editPessoal:true,viagens:[],gastos:[],obs:"",dataEmissao:"",
@@ -147,8 +150,6 @@ function mostrarAnexo(){
   const b=(k,l)=>`<button type="button" class="btn ${U.anexoFormato===k?"":"sec"} small" data-formato="${k}">${l}</button>`;
   box.innerHTML=`<div class="formato">Como salvar este comprovante?<div class="btns">${b("imagem","Imagem (padrão)")}${b("pdf","Converter para PDF")}</div></div>`;
 }
-
-/* Conversão de foto para PDF, quando a pessoa escolhe */
 function imagemParaPdf(dataUrl){
   return dimensoes(dataUrl).then(({w,h})=>{
     const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
@@ -331,8 +332,7 @@ function bindDetalhe(){
       const g=S.gastos.find(x=>x.id===U.editGasto);
       Object.assign(g,{data:g_data.value,tipo:g_tipo.value,descricao:g_desc.value.trim(),valor:val,
         anexo:anexo!==null?anexo:g.anexo,anexoTipo:anexo!==null?tipo:g.anexoTipo,anexoNome:anexo!==null?nome:g.anexoNome});
-      U.editGasto=null;
-      limparAnexo();
+      U.editGasto=null;limparAnexo();
       if(!salvar())return;
       avisar("Despesa atualizada.");
     }else{
@@ -376,7 +376,7 @@ function bindReembolso(){
   if(rl)rl.onclick=()=>{delete v.reembolso;U.tela="viagens";U.viagemId=null;salvar();avisar("Registro removido.")};
 }
 
-/* Relatório */
+/* Relatório na tela */
 function linha(a,b){return `<div class="linha"><span>${a}</span><span>${b||"—"}</span></div>`}
 function telaRelatorio(){
   if(!S.viagens.length)return `<div class="card"><p class="sub">Cadastre uma viagem para gerar o relatório.</p></div>`;
@@ -419,53 +419,110 @@ function bindRelatorio(){
   r_xlsx.onclick=()=>exportarXlsx(v);
 }
 
-/* Montagem dos arquivos */
+/* ---------- Montagem dos arquivos ---------- */
 function nomeBase(v){return `Reembolso_${v.cidade.replace(/\W+/g,"_")}_${v.ida}`}
+/* Numeração dos comprovantes, na mesma ordem em todos os arquivos */
+function numerosComprovantes(v){
+  const m={};let n=0;
+  gastosDa(v.id).forEach(g=>{if(g.anexo)m[g.id]=++n});
+  return m;
+}
 
-/* Resumo do reembolso, em PDF */
+/* Resumo em PDF, com seções coloridas, totais por tipo e detalhamento por data */
 function resumoPdfBytes(v){
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
-  let y=20;
-  doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("Reembolso",105,y,{align:"center"});y+=10;
-  doc.setFont("helvetica","normal");doc.setFontSize(10);
-  [["Nome",S.pessoal.nome],["Telefone",S.pessoal.telefone],["E-mail",S.pessoal.email],["Cidade / UF",v.cidade+(v.uf?" / "+v.uf:"")],
-   ["Data da ida",fmtData(v.ida)],["Data da volta",fmtData(v.volta)],["Motivo",v.motivo]].forEach(([a,b])=>{doc.text(`${a}: ${b||"—"}`,20,y);y+=6});
-  y+=4;
-  const gs=gastosDa(v.id);
+  const LIM=262;
+  const gs=gastosDa(v.id),nums=numerosComprovantes(v),total=totalDa(v.id);
+
+  doc.setFillColor(...ESCURO);doc.rect(0,0,210,30,"F");
+  doc.setFont("helvetica","bold");doc.setFontSize(20);doc.setTextColor(63,163,122);doc.text("Reembolso",15,15);
+  doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(205,210,215);
+  doc.text(`${v.cidade}${v.uf?" / "+v.uf:""}  ·  ${fmtData(v.ida)} a ${fmtData(v.volta)}  ·  ${v.motivo}`,15,23);
+
+  let y=38;
+  const secao=t=>{
+    if(y>LIM-20){doc.addPage();y=20}
+    doc.setFillColor(...VERDE);doc.rect(15,y,180,7,"F");
+    doc.setFont("helvetica","bold");doc.setFontSize(9.5);doc.setTextColor(255,255,255);doc.text(t,18,y+5);
+    y+=11;
+  };
+  const tabela=(opts)=>{doc.autoTable({startY:y,margin:{left:15,right:15},styles:{fontSize:9,cellPadding:2,textColor:ESCURO},...opts});y=doc.lastAutoTable.finalY+6};
+
+  secao("DADOS DA PESSOA");
+  tabela({theme:"plain",body:[["Nome",S.pessoal.nome||"—"],["Telefone",S.pessoal.telefone||"—"],["E-mail",S.pessoal.email||"—"]],
+    columnStyles:{0:{textColor:CINZA,cellWidth:35}}});
+
+  secao("DADOS DA VIAGEM");
+  tabela({theme:"plain",body:[["Cidade / UF",`${v.cidade}${v.uf?" / "+v.uf:""}`],["Data da ida",fmtData(v.ida)],["Data da volta",fmtData(v.volta)],["Motivo",v.motivo]],
+    columnStyles:{0:{textColor:CINZA,cellWidth:35}}});
+
+  secao("TOTAL POR TIPO DE DESPESA");
+  const soma=CATS.map(c=>gs.filter(g=>g.tipo===c).reduce((s,g)=>s+Number(g.valor),0));
+  tabela({head:[CATS],body:[soma.map(x=>fmt(x))],theme:"grid",
+    headStyles:{fillColor:ESCURO,textColor:255,fontSize:8,halign:"center"},
+    bodyStyles:{halign:"center",fontStyle:"bold",textColor:VERDE}});
+
+  secao("DETALHAMENTO POR DATA");
   [...new Set(gs.map(g=>g.data))].forEach(d=>{
-    if(y>260){doc.addPage();y=20}
-    doc.setFont("helvetica","bold");doc.text(fmtData(d),20,y);y+=6;doc.setFont("helvetica","normal");
+    if(y>LIM-40){doc.addPage();y=20}
+    doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(...VERDE);doc.text(fmtData(d),15,y+3);
+    y+=5;
     const doDia=gs.filter(g=>g.data===d);
-    doDia.forEach(g=>{if(y>270){doc.addPage();y=20}doc.text(`${g.tipo} · ${g.descricao}`,25,y);doc.text(fmt(g.valor),190,y,{align:"right"});y+=6});
     const tot=doDia.reduce((s,g)=>s+Number(g.valor),0);
-    doc.setFont("helvetica","bold");doc.text("Total do dia",25,y);doc.text(fmt(tot),190,y,{align:"right"});doc.setFont("helvetica","normal");y+=8;
+    tabela({head:[["Tipo","Descrição","Valor","Comprovante"]],
+      body:doDia.map(g=>[g.tipo,g.descricao,fmt(g.valor),nums[g.id]?`nº ${String(nums[g.id]).padStart(2,"0")}`:"—"]),
+      foot:[["","Total do dia",fmt(tot),""]],
+      theme:"striped",
+      headStyles:{fillColor:VERDE,textColor:255,fontSize:8.5},
+      footStyles:{fillColor:[225,238,231],textColor:ESCURO,fontStyle:"bold",fontSize:9},
+      styles:{fontSize:8.5,cellPadding:2,textColor:ESCURO},
+      columnStyles:{2:{halign:"right"},3:{halign:"center"}}});
   });
-  if(y>240){doc.addPage();y=20}
-  y+=4;doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("Total do reembolso: "+fmt(totalDa(v.id)),20,y);y+=12;
-  doc.setFontSize(10);doc.setFont("helvetica","normal");
-  doc.text("Data do acerto: ____________",20,y);y+=8;doc.text("Setor financeiro: ____________",20,y);y+=8;doc.text("Assinatura: ____________",20,y);
+
+  if(y>LIM-30){doc.addPage();y=20}
+  doc.setFillColor(...VERDE);doc.rect(15,y,180,14,"F");
+  doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(12);
+  doc.text("TOTAL DO REEMBOLSO",20,y+9);doc.text(fmt(total),190,y+9,{align:"right"});
+  y+=24;
+
+  if(y>LIM-30){doc.addPage();y=20}
+  doc.setTextColor(...ESCURO);doc.setFont("helvetica","normal");doc.setFontSize(10);
+  if(S.obs){doc.text("Observações: "+S.obs,15,y);y+=8}
+  doc.text("Data do acerto: ______________________",15,y+8);
+  doc.text("Setor financeiro: ______________________",15,y+18);
+  doc.text("Assinatura: ______________________",15,y+28);
+
+  const pags=doc.getNumberOfPages();
+  for(let i=1;i<=pags;i++){
+    doc.setPage(i);
+    doc.setDrawColor(220,224,222);doc.line(15,284,195,284);
+    doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(150,155,160);
+    doc.text("Reembolsando · prestação de contas de viagem, sem complicação. Gerado pelo app Reembolsando.",15,289);
+    doc.text(`Página ${i} de ${pags}`,195,289,{align:"right"});
+  }
   return new Uint8Array(doc.output("arraybuffer"));
 }
 
-/* Cada comprovante vira um trecho do arquivo, numerado na ordem da lista.
-   Foto vira uma página com legenda. PDF anexado entra como está. */
+/* Cada comprovante vira um trecho do arquivo. Foto vira página com legenda; PDF anexado entra como está. */
 async function comprovantesBytes(v){
-  const partes=[];let n=0;
+  const partes=[],nums=numerosComprovantes(v);
   for(const g of gastosDa(v.id)){
     if(!g.anexo)continue;
-    n++;
+    const n=nums[g.id];
     if(g.anexoTipo==="pdf"){partes.push(bytesDe(g.anexo));continue}
     const {w,h}=await dimensoes(g.anexo);
     const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
-    doc.setFont("helvetica","bold");doc.setFontSize(11);
-    doc.text(`Comprovante ${String(n).padStart(2,"0")} · ${fmtData(g.data)} · ${g.tipo} · ${fmt(g.valor)}`,15,15);
-    const k=Math.min(180/w,255/h);
+    doc.setFillColor(...ESCURO);doc.rect(0,0,210,18,"F");
+    doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor(255,255,255);
+    doc.text(`Comprovante nº ${String(n).padStart(2,"0")}`,15,11);
+    doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(63,163,122);
+    doc.text(`${fmtData(g.data)}  ·  ${g.tipo}  ·  ${g.descricao}  ·  ${fmt(g.valor)}`,15,16.5);
+    const k=Math.min(180/w,250/h);
     doc.addImage(g.anexo,"JPEG",15,25,w*k,h*k);
     partes.push(new Uint8Array(doc.output("arraybuffer")));
   }
   return partes;
 }
-/* Junta tudo num único PDF */
 async function juntarPdf(partes){
   const {PDFDocument}=PDFLib;
   const out=await PDFDocument.create();
@@ -486,7 +543,7 @@ async function compartilhar(arquivos,titulo){
 }
 function registrarExport(v){v.ultimoRelatorio=hoje();salvar()}
 
-/* PDF: um só arquivo, com resumo e todos os comprovantes */
+/* PDF: um arquivo só, com resumo e todos os comprovantes */
 async function exportarPdf(v){
   try{
     const comp=await comprovantesBytes(v);
@@ -496,23 +553,63 @@ async function exportarPdf(v){
   }catch(e){avisar("Não consegui gerar o PDF. Tente novamente.",true)}
 }
 
-/* XLSX: planilha + um PDF com todos os comprovantes (fotos e PDFs), enviados juntos */
+/* XLSX no formato da planilha da empresa: uma coluna por tipo de despesa, com somas */
+function planilhaBytes(v){
+  const gs=gastosDa(v.id),nums=numerosComprovantes(v);
+  const COL0=1; // coluna B
+  const aoa=[];
+  aoa.push([null,"REEMBOLSO DE DESPESAS"]);
+  aoa.push([]);
+  aoa.push([null,"Nome",S.pessoal.nome]);
+  aoa.push([null,"Telefone",S.pessoal.telefone]);
+  aoa.push([null,"E-mail",S.pessoal.email]);
+  aoa.push([null,"Cidade / UF",`${v.cidade}${v.uf?" / "+v.uf:""}`]);
+  aoa.push([null,"Período",`${fmtData(v.ida)} a ${fmtData(v.volta)}`]);
+  aoa.push([null,"Motivo",v.motivo]);
+  aoa.push([]);
+  const headerIdx=aoa.length;
+  aoa.push([null,"Data","Descrição",...CATS,"Comprovante nº"]);
+  const primeira=headerIdx+1;
+  gs.forEach(g=>{
+    const linha=[null,fmtData(g.data),g.descricao,...CATS.map(c=>c===g.tipo?Number(g.valor):null),nums[g.id]?nums[g.id]:null];
+    aoa.push(linha);
+  });
+  const ultima=headerIdx+gs.length;
+  const totalIdx=aoa.length;
+  aoa.push([null,null,"TOTAL POR TIPO",...CATS.map(()=>null),null]);
+  const grandIdx=aoa.length+1;
+  aoa.push([]);
+  aoa.push([null,null,"VALOR TOTAL DO REEMBOLSO",null,null,null,null,null,null,null]);
+  aoa.push([]);
+  aoa.push([null,null,"Data do acerto:"]);
+  aoa.push([null,null,"Setor financeiro:"]);
+  aoa.push([null,null,"Assinatura:"]);
+
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  const addr=(r,c)=>XLSX.utils.encode_cell({r,c});
+  const letra=c=>XLSX.utils.encode_col(c);
+  // soma de cada tipo, com fórmula e valor já calculado
+  CATS.forEach((c,i)=>{
+    const col=COL0+2+i;
+    const soma=gs.filter(g=>g.tipo===c).reduce((s,g)=>s+Number(g.valor),0);
+    ws[addr(totalIdx,col)]={t:"n",v:soma,f:ultima>=primeira?`SUM(${letra(col)}${primeira+1}:${letra(col)}${ultima+1})`:undefined};
+  });
+  const totalGeral=totalDa(v.id);
+  const colFim=COL0+2+CATS.length-1;
+  ws[addr(grandIdx-1+1,COL0+2)]={t:"n",v:totalGeral,f:`SUM(${letra(COL0+2)}${totalIdx+1}:${letra(colFim)}${totalIdx+1})`};
+
+  ws["!cols"]=[{wch:2},{wch:12},{wch:30},...CATS.map(()=>({wch:14})),{wch:16}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"Reembolso");
+  return XLSX.write(wb,{bookType:"xlsx",type:"array"});
+}
+
 async function exportarXlsx(v){
   try{
-    const gs=gastosDa(v.id);
-    const cab=[["Reembolso"],["Nome",S.pessoal.nome],["E-mail",S.pessoal.email],["Viagem",`${v.cidade}${v.uf?" / "+v.uf:""}`],["Período",`${fmtData(v.ida)} a ${fmtData(v.volta)}`],["Motivo",v.motivo],[]];
-    const linhas=[["Data","Tipo","Descrição","Valor (R$)","Comprovante nº"]];
-    let n=0;
-    gs.forEach(g=>{const num=g.anexo?++n:"";linhas.push([fmtData(g.data),g.tipo,g.descricao,Number(g.valor),num])});
-    linhas.push([]);linhas.push(["","","Total",totalDa(v.id),""]);
-    const wb=XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(cab.concat(linhas)),"Reembolso");
-    const bytes=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+    const bytes=planilhaBytes(v);
     const arquivos=[new File([bytes],nomeBase(v)+".xlsx",{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})];
     const comp=await comprovantesBytes(v);
-    if(comp.length){
-      arquivos.push(new File([await juntarPdf(comp)],nomeBase(v)+"_comprovantes.pdf",{type:"application/pdf"}));
-    }
+    if(comp.length)arquivos.push(new File([await juntarPdf(comp)],nomeBase(v)+"_comprovantes.pdf",{type:"application/pdf"}));
     if(await compartilhar(arquivos,"Reembolso")){registrarExport(v);avisar(arquivos.length>1?"Planilha e comprovantes gerados. Envie os dois arquivos juntos por e-mail.":"Planilha gerada.")}
   }catch(e){avisar("Não consegui gerar a planilha. Tente novamente.",true)}
 }
@@ -564,7 +661,7 @@ function telaSobre(){
     <p style="text-align:center">Controle os gastos de cada viagem em um só lugar: cadastre a viagem, lance as despesas quando acontecerem e gere o relatório pronto para o setor financeiro.</p>
     ${ben('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',"Lance cada gasto na hora","Despesas por data, com tipo, descrição e valor.")}
     ${ben('<path d="M3 7h18v12H3z"/><circle cx="12" cy="13" r="3"/><path d="M7 7l2-3h6l2 3"/>',"Anexe o comprovante","Tire uma foto na hora, escolha imagem ou PDF, ou selecione um arquivo salvo.")}
-    ${ben('<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/>',"Relatório pronto","Totais por data e por viagem, com os comprovantes incluídos.")}
+    ${ben('<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/>',"Relatório pronto","Totais por tipo e por data, com os comprovantes incluídos.")}
     ${ben('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',"Backup e segurança","Seus dados ficam no aparelho, com lembrete de backup para não perder nada.")}
     <p style="margin-top:14px;padding:10px;border-radius:8px;background:var(--bg);color:var(--mut);font-size:13px"><b style="color:var(--tx)">Viagem travada?</b> Depois que o reembolso é recebido, a viagem fica só para consulta. Para ajustar algo, remova o registro de reembolso.</p>
     <p class="sub" style="text-align:center;margin-top:14px">Desenvolvido por José J. A. Junior</p></div>`;
