@@ -133,10 +133,10 @@ function comprimir(file){
 function lerAnexo(f){
   U.anexoNome=f.name;
   if(f.type.startsWith("image/")){
-    comprimir(f).then(d=>{U.anexo=d;U.anexoTipo="imagem";U.anexoFormato="imagem";mostrarAnexo()}).catch(()=>avisar("Não consegui ler essa imagem.",true));
+    comprimir(f).then(d=>{U.anexo=d;U.anexoTipo="imagem";U.anexoFormato="imagem";U.removerAnexo=false;render()}).catch(()=>avisar("Não consegui ler essa imagem.",true));
   }else{
     const r=new FileReader();
-    r.onload=()=>{U.anexo=r.result;U.anexoTipo="pdf";U.anexoFormato="pdf";mostrarAnexo()};
+    r.onload=()=>{U.anexo=r.result;U.anexoTipo="pdf";U.anexoFormato="pdf";U.removerAnexo=false;render()};
     r.readAsDataURL(f);
   }
 }
@@ -277,7 +277,7 @@ function telaDetalheViagem(){
     <div class="item"><div style="display:flex;gap:10px;align-items:center">${g.anexoTipo==="imagem"?`<img class="thumb" src="${g.anexo}">`:(g.anexo?`<span class="sub">📎 PDF</span>`:"")}
       <div><b>${g.tipo}</b> · ${fmtData(g.data)}<div class="sub">${g.descricao}${g.anexoNome?` · anexo: ${g.anexoNome}`:""}</div></div></div>
     <div style="text-align:right"><span class="val">${fmt(g.valor)}</span>
-      ${v.reembolso?"":`<div class="acoes"><button data-edit-g="${g.id}">editar</button><button class="x" data-del-g="${g.id}">excluir</button></div>`}</div></div>`).join("")
+      <div class="acoes">${g.anexo?`<button data-ver-g="${g.id}">ver anexo</button>`:""}${v.reembolso?"":`<button data-edit-g="${g.id}">editar</button><button class="x" data-del-g="${g.id}">excluir</button>`}</div></div></div>`).join("")
     ||"<p class='sub'>Nenhuma despesa ainda. Você pode adicionar quantas vezes quiser.</p>";
   return `${U.aviso?`<div class="aviso ${U.erro?"erro":""}">${U.aviso}</div>`:""}
   <button class="btn sec small" id="voltar">← Voltar às viagens</button>
@@ -300,7 +300,8 @@ function formGasto(){
   <div class="btns"><button type="button" class="btn sec" id="g_foto">📷 Tirar foto</button><button type="button" class="btn sec" id="g_arq">📎 Escolher arquivo</button></div>
   <input type="file" id="g_in_foto" accept="image/*" capture="environment">
   <input type="file" id="g_in_arq" accept="image/*,application/pdf">
-  <div class="anexo-nome" id="g_info">${nomeAnexo?"Anexado: "+nomeAnexo:""}</div>
+  ${g&&g.anexo&&!U.anexo&&!U.removerAnexo?`<div class="formato">Anexo atual: ${g.anexoNome||"comprovante"}<div class="btns"><button type="button" class="btn sec small" data-ver-atual="${g.id}">Ver</button><button type="button" class="btn sec small" data-remover-anexo>Remover</button></div></div>`:""}
+  <div class="anexo-nome" id="g_info">${U.removerAnexo?"O anexo será removido ao salvar. Escolha outro arquivo, se quiser.":(nomeAnexo?"Anexado: "+nomeAnexo:"")}</div>
   <div id="g_formato"></div>
   <button class="btn" id="g_salvar">${g?"Salvar alterações":"Adicionar despesa"}</button>
   ${g?'<button class="btn sec" id="g_cancelar">Cancelar</button>':""}</div>`;
@@ -309,6 +310,11 @@ function bindDetalhe(){
   const v=viagem(U.viagemId);
   document.getElementById("voltar").onclick=()=>{U.tela="viagens";U.viagemId=null;U.aviso=null;U.anexo=null;render()};
   document.getElementById("editarV").onclick=()=>{U.tela="viagens";U.editViagem=v.id;U.aviso=null;render()};
+  document.querySelectorAll("[data-ver-g]").forEach(b=>b.onclick=()=>verAnexo(S.gastos.find(x=>x.id===+b.dataset.verG)));
+  const va=document.querySelector("[data-ver-atual]");
+  if(va)va.onclick=()=>verAnexo(S.gastos.find(x=>x.id===+va.dataset.verAtual));
+  const ra=document.querySelector("[data-remover-anexo]");
+  if(ra)ra.onclick=()=>{U.removerAnexo=true;render()};
   if(v.reembolso)return;
   mascaraValor(g_valor);
   if(U.editGasto){const eg=S.gastos.find(x=>x.id===U.editGasto);if(eg)g_valor.dataset.v=eg.valor;}
@@ -330,8 +336,9 @@ function bindDetalhe(){
     U.ultimaData=g_data.value;
     if(U.editGasto){
       const g=S.gastos.find(x=>x.id===U.editGasto);
+      const remover=U.removerAnexo&&anexo===null;
       Object.assign(g,{data:g_data.value,tipo:g_tipo.value,descricao:g_desc.value.trim(),valor:val,
-        anexo:anexo!==null?anexo:g.anexo,anexoTipo:anexo!==null?tipo:g.anexoTipo,anexoNome:anexo!==null?nome:g.anexoNome});
+        anexo:anexo!==null?anexo:(remover?null:g.anexo),anexoTipo:anexo!==null?tipo:(remover?null:g.anexoTipo),anexoNome:anexo!==null?nome:(remover?null:g.anexoNome)});
       U.editGasto=null;limparAnexo();
       if(!salvar())return;
       avisar("Despesa atualizada.");
@@ -348,7 +355,19 @@ function bindDetalhe(){
     S.gastos=S.gastos.filter(g=>g.id!==+b.dataset.delG);salvar();avisar("Despesa excluída.");
   });
 }
-function limparAnexo(){U.anexo=null;U.anexoNome=null;U.anexoTipo=null;U.anexoFormato="imagem"}
+function limparAnexo(){U.anexo=null;U.anexoNome=null;U.anexoTipo=null;U.anexoFormato="imagem";U.removerAnexo=false}
+/* Visualização do comprovante, para conferir se o arquivo está certo */
+function verAnexo(g){
+  if(!g||!g.anexo)return;
+  const o=document.createElement("div");
+  o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px";
+  const conteudo=g.anexoTipo==="imagem"
+    ?`<img src="${g.anexo}" style="max-width:100%;max-height:82vh;object-fit:contain;border-radius:8px;background:#fff">`
+    :`<iframe src="${g.anexo}" style="width:100%;height:82vh;border:0;border-radius:8px;background:#fff"></iframe>`;
+  o.innerHTML=`${conteudo}<button type="button" class="btn small" id="ov_fechar" style="margin-top:10px">Fechar</button>`;
+  document.body.appendChild(o);
+  o.querySelector("#ov_fechar").onclick=()=>o.remove();
+}
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-formato]");
   if(b){U.anexoFormato=b.dataset.formato;mostrarAnexo()}
@@ -434,10 +453,10 @@ function resumoPdfBytes(v){
   const LIM=262;
   const gs=gastosDa(v.id),nums=numerosComprovantes(v),total=totalDa(v.id);
 
-  doc.setFillColor(...ESCURO);doc.rect(0,0,210,30,"F");
-  doc.setFont("helvetica","bold");doc.setFontSize(20);doc.setTextColor(63,163,122);doc.text("Reembolso",15,15);
-  doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(205,210,215);
-  doc.text(`${v.cidade}${v.uf?" / "+v.uf:""}  ·  ${fmtData(v.ida)} a ${fmtData(v.volta)}  ·  ${v.motivo}`,15,23);
+  doc.setFont("helvetica","bold");doc.setFontSize(18);doc.setTextColor(...ESCURO);doc.text("Reembolso",15,18);
+  doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(...CINZA);
+  doc.text(`${v.cidade}${v.uf?" / "+v.uf:""}  ·  ${fmtData(v.ida)} a ${fmtData(v.volta)}  ·  ${v.motivo}`,15,25);
+  doc.setFillColor(...VERDE);doc.rect(15,28,180,0.7,"F");
 
   let y=38;
   const secao=t=>{
@@ -459,7 +478,7 @@ function resumoPdfBytes(v){
   secao("DETALHAMENTO POR DATA");
   [...new Set(gs.map(g=>g.data))].forEach(d=>{
     if(y>LIM-40){doc.addPage();y=20}
-    doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(...VERDE);doc.text(fmtData(d),15,y+3);
+    doc.setFont("helvetica","bold");doc.setFontSize(9.5);doc.setTextColor(...ESCURO);doc.text(fmtData(d),15,y+3);
     y+=5;
     const doDia=gs.filter(g=>g.data===d);
     const tot=doDia.reduce((s,g)=>s+Number(g.valor),0);
@@ -467,17 +486,17 @@ function resumoPdfBytes(v){
       body:doDia.map(g=>[g.tipo,g.descricao,fmt(g.valor),nums[g.id]?`nº ${String(nums[g.id]).padStart(2,"0")}`:"—"]),
       foot:[["","Total do dia",fmt(tot),""]],
       theme:"striped",
-      headStyles:{fillColor:VERDE,textColor:255,fontSize:8.5},
-      footStyles:{fillColor:[225,238,231],textColor:ESCURO,fontStyle:"bold",fontSize:9},
+      headStyles:{fillColor:CLARO,textColor:ESCURO,fontSize:8.5,fontStyle:"bold"},
+      footStyles:{fillColor:[247,249,248],textColor:ESCURO,fontStyle:"bold",fontSize:9},
       styles:{fontSize:8.5,cellPadding:2,textColor:ESCURO},
       columnStyles:{2:{halign:"right"},3:{halign:"center"}}});
   });
 
   if(y>LIM-30){doc.addPage();y=20}
-  doc.setFillColor(...VERDE);doc.rect(15,y,180,14,"F");
-  doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(12);
-  doc.text("TOTAL DO REEMBOLSO",20,y+9);doc.text(fmt(total),190,y+9,{align:"right"});
-  y+=24;
+  doc.setDrawColor(...ESCURO);doc.setLineWidth(0.4);doc.line(15,y,195,y);doc.line(15,y+10,195,y+10);
+  doc.setTextColor(...ESCURO);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.text("TOTAL DO REEMBOLSO",17,y+6.5);
+  doc.setTextColor(...VERDE);doc.setFontSize(13);doc.text(fmt(total),193,y+7,{align:"right"});
+  y+=18;
 
   if(y>LIM-30){doc.addPage();y=20}
   doc.setTextColor(...ESCURO);doc.setFont("helvetica","normal");doc.setFontSize(10);
@@ -662,7 +681,7 @@ function telaSobre(){
     ${ben('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',"Backup e segurança","Seus dados ficam no aparelho, com lembrete de backup para não perder nada.")}
     <p style="margin-top:14px;padding:10px;border-radius:8px;background:var(--bg);color:var(--mut);font-size:13px"><b style="color:var(--tx)">Viagem travada?</b> Depois que o reembolso é recebido, a viagem fica só para consulta. Para ajustar algo, remova o registro de reembolso.</p>
     <p class="sub" style="text-align:center;margin-top:14px">Desenvolvido por José J. A. Junior</p>
-    <p class="sub" style="text-align:center">Versão 4</p></div>`;
+    <p class="sub" style="text-align:center">Versão 6</p></div>`;
 }
 
 const TELAS={
