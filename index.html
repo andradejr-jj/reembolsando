@@ -437,9 +437,16 @@ async function verAnexo(g){
   if(!d)return avisar("Não encontrei o comprovante guardado neste aparelho.",true);
   const o=document.createElement("div");
   o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px";
-  const conteudo=g.anexoTipo==="imagem"
-    ?`<img src="${d}" style="max-width:100%;max-height:82vh;object-fit:contain;border-radius:8px;background:#fff">`
-    :`<iframe src="${d}" style="width:100%;height:82vh;border:0;border-radius:8px;background:#fff"></iframe>`;
+  let conteudo;
+  if(g.anexoTipo==="imagem"){
+    conteudo=`<img src="${d}" style="max-width:100%;max-height:82vh;object-fit:contain;border-radius:8px;background:#fff">`;
+  }else{
+    /* PDF: o arquivo completo fica disponível para abrir com todas as páginas */
+    const blob=await (await fetch(d)).blob();
+    const url=URL.createObjectURL(new Blob([blob],{type:"application/pdf"}));
+    conteudo=`<a href="${url}" target="_blank" rel="noopener" class="btn" style="width:auto;text-decoration:none;margin-top:0">Abrir PDF completo (todas as páginas)</a>
+      <iframe src="${url}" style="width:100%;height:70vh;border:0;border-radius:8px;background:#fff;margin-top:10px"></iframe>`;
+  }
   o.innerHTML=`${conteudo}<button type="button" class="btn small" id="ov_fechar" style="margin-top:10px">Fechar</button>`;
   document.body.appendChild(o);
   o.querySelector("#ov_fechar").onclick=()=>o.remove();
@@ -665,8 +672,8 @@ async function planilhaXlsx(v){
   for(const c of "ABCDEFGHI")ws.getCell(`${c}3`).fill=LIGHT;
   celula("A3","Cidade / UF:",{bold:true});
   ws.mergeCells("B3:C3"); celula("B3",`${v.cidade}${v.uf?" / "+v.uf:""}`);
-  celula("D3","Data Emissão:",{bold:true});
-  celula("E3",S.dataEmissao?new Date(S.dataEmissao+"T12:00:00"):"",{fmt:"dd/mm/yyyy"});
+  celula("D3","Período:",{bold:true});
+  celula("E3",`${fmtData(v.ida)} a ${fmtData(v.volta)}`);
 
   // Linha 4: cabeçalho
   const cab=["Comprovante nº","Data","Descrição",...CATS];
@@ -684,8 +691,8 @@ async function planilhaXlsx(v){
   });
 
   // Somatório por coluna (linha de total das despesas)
-  ws.mergeCells(`A${linhaTotal}:C${linhaTotal}`);
   celula(`A${linhaTotal}`,"VALOR TOTAL DAS DESPESAS",{bold:true,color:"FF1F3864",fill:LIGHT});
+  for(const c of "BC")ws.getCell(`${c}${linhaTotal}`).fill=LIGHT;
   const fimCol=(c)=>{let s=0;gs.forEach(g=>{if(colTipo[g.tipo]===c)s+=Number(g.valor)});return Math.round(s*100)/100};
   const somasPorCol={};
   for(const c of "DEFGHI"){
@@ -694,7 +701,6 @@ async function planilhaXlsx(v){
   }
   // Total do reembolso: soma de todos os valores, na coluna I
   const totalGeral=Math.round(Object.values(somasPorCol).reduce((a,b)=>a+b,0)*100)/100;
-  ws.mergeCells(`A${linhaReemb}:H${linhaReemb}`);
   celula(`A${linhaReemb}`,"VALOR TOTAL DO REEMBOLSO FUNCIONÁRIO",{bold:true,color:"FFFFFFFF",fill:TEAL});
   for(const c of "ABCDEFGHI")ws.getCell(`${c}${linhaReemb}`).fill=TEAL;
   celula(`I${linhaReemb}`,{formula:`SUM(D${linhaTotal}:I${linhaTotal})`,result:totalGeral},{bold:true,color:"FFFFFFFF",fmt:"#,##0.00",fill:TEAL});
@@ -707,24 +713,24 @@ async function planilhaXlsx(v){
   const marca=(r,k)=>P.add(r+"_"+k);
   for(let r=4;r<=linhaTotal;r++)for(let k=3;k<=8;k++)marca(r,k);
   for(let r=4;r<=fim;r++){marca(r,1);marca(r,2)}
-  marca(2,5); marca(3,3); marca(linhaReemb,8);
+  marca(2,3); marca(2,5); marca(3,3); marca(linhaReemb,8);
   const tem=(r,k)=>P.has(r+"_"+k);
   const colIdx=c=>c.charCodeAt(0)-64;
   for(let r=2;r<=linhaReemb;r++){
     for(const c of "ABCDEFGHI"){
       const ci=colIdx(c);
       const tb=(r>=4&&r<=linhaTotal)?fino:undefined;
-      ws.getCell(`${c}${r}`).border={top:tb,bottom:tb,
+      ws.getCell(`${c}${r}`).border={top:tb,bottom:r===2?fino:tb,
         left:tem(r,ci-1)?fino:undefined,right:tem(r,ci)?fino:undefined};
     }
   }
 
   // Observação (do campo do app; em branco se não informado) e período
-  const linhaObs=linhaReemb+2, linhaPer=linhaReemb+3;
+  const linhaObs=linhaReemb+2, linhaEmi=linhaReemb+3, linhaPer=linhaEmi;
   celula(`A${linhaObs}`,"Observação:",{bold:true});
   ws.mergeCells(`B${linhaObs}:I${linhaObs}`); celula(`B${linhaObs}`,S.obs||"");
-  celula(`A${linhaPer}`,"Período:",{bold:true});
-  ws.mergeCells(`B${linhaPer}:I${linhaPer}`); celula(`B${linhaPer}`,`${fmtData(v.ida)} a ${fmtData(v.volta)}`);
+  celula(`A${linhaEmi}`,"Data da emissão:",{bold:true});
+  celula(`B${linhaEmi}`,S.dataEmissao?new Date(S.dataEmissao+"T12:00:00"):"",{fmt:"dd/mm/yyyy"});
 
   // Campos de acerto, em branco
   [["DATA DO ACERTO:"],["SETOR FINANCEIRO:"],["ASSINATURA:"]].forEach(([t],i)=>{
@@ -734,6 +740,9 @@ async function planilhaXlsx(v){
     ws.getRow(r).height=26;
   });
 
+  const textoRodape="Reembolsando · prestação de contas de viagem, sem complicação. Gerado pelo app Reembolsando.";
+  celula(`A${linhaPer+8}`,textoRodape,{size:7.5,color:"FF9AA0A6"});
+  ws.headerFooter={oddFooter:`&C&7&K9AA0A6${textoRodape}`};
   ws.pageSetup={orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:1};
   const buf=await wb.xlsx.writeBuffer();
   return new Uint8Array(buf);
@@ -827,7 +836,7 @@ function telaSobre(){
     ${ben('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',"Backup e segurança","Seus dados e comprovantes ficam no aparelho, com lembrete de backup para não perder nada.")}
     <p style="margin-top:14px;padding:10px;border-radius:8px;background:var(--bg);color:var(--mut);font-size:13px"><b style="color:var(--tx)">Viagem travada?</b> Depois que o reembolso é recebido, a viagem fica só para consulta. Para ajustar algo, remova o registro de reembolso.</p>
     <p class="sub" style="text-align:center;margin-top:14px">Desenvolvido por José J. A. Junior</p>
-    <p class="sub" style="text-align:center">Versão 8</p></div>`;
+    <p class="sub" style="text-align:center">Versão 10</p></div>`;
 }
 
 const TELAS={

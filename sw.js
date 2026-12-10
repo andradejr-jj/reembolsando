@@ -1,4 +1,4 @@
-const CACHE = "reembolsando-v8";
+const CACHE = "reembolsando-v10";
 const ARQUIVOS = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
